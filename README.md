@@ -1,0 +1,28 @@
+# OPTIQ Admin Dashboard
+
+A static website (no build step) for managing the OPTIQ app: students, quizzes, scores, activity charts and admins.
+
+## Setup (about 10 minutes)
+
+1. **Database.** In Supabase open SQL Editor, paste the whole of `sql/20261124120000_admin.sql` and press Run. It is safe to run twice. It makes you (danielighocode@gmail.com) the owner.
+2. **Connect the site.** Open `js/config.js` and replace `PASTE-YOUR-ANON-OR-PUBLISHABLE-KEY-HERE` with your anon/publishable key (Supabase → Project Settings → API). Never put the service_role key anywhere in this site.
+3. **Host it.** Upload this whole folder to any static host (Netlify, Cloudflare Pages, GitHub Pages, Vercel). Open index.html at the site's address.
+4. **Google sign-in for the dashboard.** Add the dashboard's address to Supabase → Authentication → URL Configuration → Redirect URLs. (Email and password sign-in works without this.)
+5. **Add the Course Rep and Assistant Course Rep.** Each signs in to the OPTIQ app once, then in the dashboard go to Admins → add their email as "rep". Reps can view students and scores and add/edit quizzes; only you can manage admins.
+
+## Update the app so dashboard quizzes show up
+
+Copy the files from `app-changes/` into your OPTIQ project (same paths), push to GitHub and let the APK build again. Students get new quizzes when they open the app or return to it; the last list is cached for offline use.
+
+## Not in version 1
+
+Managing courses from the dashboard, deleting or blocking students.
+
+## App updates for students
+
+1. Run `sql/20261127100000_app_release.sql` in Supabase (once).
+2. Open **App updates** in the dashboard, enter the newest version, your download page link and what is new, then Save.
+3. Students with an older version see "Update available" when they open the app. The button opens your download page.
+4. To release a new version later: raise "version" in package.json, push to GitHub, put the new APK on your download site, then set the same version in the dashboard.
+
+The first APK with this feature (version 1.0.0) must be installed by hand once. After that, every update is announced inside the app.
