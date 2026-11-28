@@ -505,3 +505,23 @@ td .name { font-weight: 500; }
 }
 
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+
+/* ---------- PDF import ---------- */
+.dropzone { display: grid; justify-items: center; gap: 6px; padding: 40px 20px; border: 2px dashed var(--line); border-radius: 18px; text-align: center; cursor: pointer; color: var(--muted); transition: border-color 0.2s, background 0.2s, transform 0.2s var(--ease); }
+.dropzone b { color: var(--ink); font-size: 17px; }
+.dropzone:hover, .dropzone.over { border-color: var(--royal); background: var(--soft); transform: translateY(-1px); }
+.input-sr:focus + .dropzone, .sr:focus + .dropzone { outline: 2px solid var(--focus); outline-offset: 2px; }
+.meter { height: 8px; border-radius: 999px; background: var(--hair); overflow: hidden; margin-top: 10px; }
+.meter i { display: block; height: 100%; width: 0; background: var(--grad); transition: width 0.25s var(--ease); }
+.imp-list { display: grid; gap: 10px; }
+.imp-card { padding: 14px 16px; }
+.imp-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.imp-head input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--royal); flex: none; }
+.imp-num { flex: none; min-width: 44px; text-align: center; font-weight: 700; font-size: 13px; color: var(--royal); background: var(--soft); border-radius: 8px; padding: 4px 8px; }
+.imp-title { flex: 1 1 260px; min-width: 0; }
+.imp-title input { width: 100%; }
+.imp-meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 0 30px; color: var(--muted); font-size: 13px; align-items: center; }
+.imp-detail { margin-top: 12px; }
+.imp-detail textarea { width: 100%; }
+.imp-actions { justify-content: space-between; position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
+@media (max-width: 860px) { .imp-meta { margin-left: 0; } }

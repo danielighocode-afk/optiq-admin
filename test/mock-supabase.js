@@ -94,6 +94,7 @@
       let rows = db[table] || [];
       const match = (r) => q.filters.every(([c, v]) => r[c] === v);
       if (q.op === 'insert') {
+        if (table === 'topics' && !q.patch.id) q.patch = Object.assign({ id: 'tn' + Math.random().toString(36).slice(2, 8) }, q.patch);
         if (table === 'topics' && !q.patch.id) q.patch.id = 'tn' + (window.__mock.seq = (window.__mock.seq || 0) + 1);
         const key = table === 'courses' ? 'code' : 'id';
         if (rows.find((r) => r[key] === q.patch[key])) return { error: { message: 'duplicate key value violates unique constraint' } };

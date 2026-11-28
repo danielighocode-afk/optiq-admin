@@ -218,6 +218,7 @@
     const first = parts[0] || 'overview';
     if (first === 'quizzes' && parts[1] === 'new') return { key: 'quizzes', view: 'quizEditor', param: null, title: 'New quiz' };
     if (first === 'quizzes' && parts[1] === 'edit' && parts[2]) return { key: 'quizzes', view: 'quizEditor', param: parts.slice(2).join('/'), title: 'Edit quiz' };
+    if (first === 'courses' && parts[1] && parts[2] === 'import') return { key: 'courses', view: 'pdfImport', param: parts[1], title: 'Import from PDF' };
     if (first === 'courses' && parts[1] && parts[2] === 'topics' && parts[3]) return { key: 'courses', view: 'topicEditor', param: { code: parts[1], id: parts[3] === 'new' ? null : parts[3] }, title: parts[3] === 'new' ? 'New topic' : 'Edit topic' };
     if (first === 'courses' && parts[1]) return { key: 'courses', view: 'courseDetail', param: parts[1], title: parts[1] };
     const known = NAV.find(function (n) { return n.key === first; });

@@ -197,6 +197,7 @@
           h('div', { class: 'page-actions' },
             h('span', { class: 'badge ' + (course.published ? 'ok' : 'warn') }, course.published ? 'Shown in app' : 'Hidden from app'),
             h('button', { type: 'button', class: 'btn', onclick: function () { courseModal(course, load); } }, ui.icon('edit'), 'Edit course'),
+            h('a', { class: 'btn', href: '#/courses/' + encodeURIComponent(code) + '/import' }, ui.icon('upload'), 'Import from PDF'),
             h('a', { class: 'btn primary', href: '#/courses/' + encodeURIComponent(code) + '/topics/new' }, ui.icon('plus'), 'Add topic'),
           ),
         ),

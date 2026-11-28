@@ -5,5 +5,5 @@
    SUPABASE_ANON_KEY Supabase > Project Settings > API > anon / publishable key */
 window.OPTIQ_CONFIG = {
   SUPABASE_URL: 'https://jixxplaremdglqwsbczt.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_TzsR5XjOcWJYT0eXT2uFKg_90xLz8Z5',
+  SUPABASE_ANON_KEY: 'PASTE-YOUR-ANON-OR-PUBLISHABLE-KEY-HERE',
 };

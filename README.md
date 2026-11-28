@@ -26,3 +26,14 @@ Managing courses from the dashboard, deleting or blocking students.
 4. To release a new version later: raise "version" in package.json, push to GitHub, put the new APK on your download site, then set the same version in the dashboard.
 
 The first APK with this feature (version 1.0.0) must be installed by hand once. After that, every update is announced inside the app.
+
+## Import notes from a PDF (free)
+Open a course, press **Import from PDF**, and choose a text PDF (up to 25 MB).
+The file is read in your browser and nothing is uploaded until you press **Save**.
+Each "Chapter N:" becomes one topic (one page in the app). On the review screen you can
+untick chapters, rename them, press **Preview** to see how they will look, or **Edit text**
+to fix anything. Chapters with tables show a warning, so check the columns in Preview.
+An "Introduction" is unticked by default. Choose **Add after existing topics** or **Replace**
+(Replace inserts the new topics first, then removes the old ones). Scanned (image-only) PDFs
+are not supported.
+Deploy the whole site, including the `vendor/` folder (about 1.8 MB), then hard-refresh (Ctrl+Shift+R).
