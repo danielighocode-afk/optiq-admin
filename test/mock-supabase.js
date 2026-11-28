@@ -124,6 +124,14 @@
           signOut: async () => { window.__mock.signedOut = true; listener && listener('SIGNED_OUT', null); return { error: null }; },
         },
         rpc: async (n, a) => rpc(n, a || {}),
+        storage: { from: (bucket) => ({
+          upload: async (path, blob, opts) => {
+            if (window.__mock.failUpload) return { error: { message: 'Bucket not found' } };
+            (window.__mock.uploads = window.__mock.uploads || []).push({ bucket, path, size: blob.size, type: opts && opts.contentType });
+            return { data: { path }, error: null };
+          },
+          getPublicUrl: (path) => ({ data: { publicUrl: 'https://abc.supabase.co/storage/v1/object/public/' + bucket + '/' + path } }),
+        }) },
         from: (t) => from(t),
       };
     },

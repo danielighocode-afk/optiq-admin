@@ -114,6 +114,17 @@
     return (await run(sb.from('topics').select('id,course_code,position,title,body,published,updated_at').eq('course_code', code).order('position', { ascending: true }))) || [];
   };
   api.createTopic = function (row) { return run(sb.from('topics').insert(row)); };
+  // Pictures in notes live in the public "topic-images" bucket. Returns the public address of the uploaded file.
+  api.uploadImage = async function (path, blob) {
+    const bucket = sb.storage.from('topic-images');
+    const up = await bucket.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    if (up.error) {
+      const m = String(up.error.message || '').toLowerCase();
+      if (m.includes('bucket not found')) throw new Error('The picture storage is not set up yet. Run sql/20261128100000_topic_images.sql in Supabase (SQL Editor), then try again.');
+      throw friendly(up.error);
+    }
+    return bucket.getPublicUrl(path).data.publicUrl;
+  };
   api.updateTopic = function (id, patch) { return run(sb.from('topics').update(patch).eq('id', id)); };
   api.deleteTopic = function (id) { return run(sb.from('topics').delete().eq('id', id)); };
   api.reorderTopics = function (code, ids) { return run(sb.rpc('admin_reorder_topics', { p_course: code, p_ids: ids })); };

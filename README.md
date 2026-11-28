@@ -37,3 +37,18 @@ An "Introduction" is unticked by default. Choose **Add after existing topics** o
 (Replace inserts the new topics first, then removes the old ones). Scanned (image-only) PDFs
 are not supported.
 Deploy the whole site, including the `vendor/` folder (about 1.8 MB), then hard-refresh (Ctrl+Shift+R).
+
+### Pictures and diagrams in notes
+Diagrams in the PDF are cut out and shown inside the topic, with their "Figure" caption underneath.
+You will see a "1 picture" tag on each chapter, and Preview shows them. Pictures are stored when you press **Save**.
+
+One-time setup: open Supabase > SQL Editor, paste `sql/20261128100000_topic_images.sql` and press Run.
+Until you do, Save stops with a message saying the picture storage is not set up, and nothing is half-saved.
+
+Pictures come only from PDF import (there is no add-picture button in the topic editor). A picture in a note is the line
+`![caption](https://...)`; deleting that line removes it.
+
+### Lists
+A list written inside a paragraph as "(1) ... (2) ... (3) ..." becomes a proper list, one item per line, with numbers
+and bullets lined up. This happens when importing and also when showing notes, so topics saved earlier look better too.
+Three or more numbers starting at (1) are needed, so a stray "(2)" in a sentence is left alone.

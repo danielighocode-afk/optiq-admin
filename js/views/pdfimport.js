@@ -61,8 +61,17 @@
           status.textContent = 'Reading page ' + n + ' of ' + total + '…';
           bar.firstChild.style.width = Math.round((n / total) * 100) + '%';
         });
+        let pics = {};
+        if (pages.some(function (p) { return p.images && p.images.length; })) {
+          status.textContent = 'Reading the pictures…';
+          bar.firstChild.style.width = '0%';
+          pics = await OA.pdfparse.renderImages(pages, function (n, total) {
+            status.textContent = 'Reading pictures on page ' + n + ' of ' + total + ' pages that have them…';
+            bar.firstChild.style.width = Math.round((n / total) * 100) + '%';
+          });
+        }
         const result = OA.pdfparse.parse(pages);
-        review(file, pages.length, result);
+        review(file, pages.length, result, pics);
       } catch (e) {
         const pw = e && /password/i.test(String(e.name) + String(e.message));
         fail(pw ? 'This PDF is password protected. Remove the password and try again.' : 'Could not read this PDF. It may be damaged or scanned. You can still paste the notes into a topic.');
@@ -74,7 +83,7 @@
       out.insertBefore(h('div', { class: 'err' }, message), out.firstChild);
     }
 
-    function review(file, pageCount, result) {
+    function review(file, pageCount, result, pics) {
       ui.clear(out);
       const chapters = result.chapters.map(function (c) {
         return { title: c.title, body: c.body, flags: c.flags.slice(), include: !c.skipByDefault, intro: !!c.intro, num: c.num, open: false, edit: false };
@@ -85,6 +94,16 @@
         return;
       }
       const mode = { replace: false, publish: true };
+      // Pictures stay on this computer until Save. The preview shows them from temporary local addresses.
+      const local = {};
+      function preview(body) {
+        return body.replace(/\]\(img:([\w-]+)\)/g, function (m, id) {
+          if (!pics[id]) return '](x:missing)';
+          if (!local[id]) local[id] = URL.createObjectURL(pics[id].blob);
+          return '](' + local[id] + ')';
+        });
+      }
+      const picCount = function (body) { return (body.match(/\]\(img:[\w-]+\)/g) || []).length; };
       const list = h('div', { class: 'imp-list' });
       const summary = h('p', { class: 'hint', 'aria-live': 'polite' });
       const saveBtn = h('button', { type: 'button', class: 'btn primary', id: 'imp-save' });
@@ -118,7 +137,7 @@
             ta.addEventListener('input', function () { c.body = ta.value; refresh(); });
             detail.appendChild(ta);
           } else {
-            detail.appendChild(h('div', { class: 'preview' }, OA.md.render(c.body)));
+            detail.appendChild(h('div', { class: 'preview' }, OA.md.render(preview(c.body))));
           }
         }
         toggle.addEventListener('click', function () { if (c.open && !c.edit) c.open = false; else { c.open = true; c.edit = false; } draw(); });
@@ -133,6 +152,7 @@
           ),
           h('div', { class: 'imp-meta' },
             h('span', null, ui.fmt.int(c.body.length) + ' characters'),
+            picCount(c.body) ? h('span', { class: 'badge' }, picCount(c.body) + (picCount(c.body) === 1 ? ' picture' : ' pictures')) : null,
             c.intro ? h('span', { class: 'badge' }, 'Not selected by default') : null,
             c.flags.map(function (f) { return h('span', { class: 'badge warn' }, f); }),
           ),
@@ -167,10 +187,27 @@
         saveBtn.disabled = true;
         let done = 0;
         try {
+          // 1. upload the pictures the chosen topics still use, 2. swap the temporary addresses for the real ones
+          const ids = [];
+          chosen.forEach(function (c) { (c.body.match(/\]\(img:[\w-]+\)/g) || []).forEach(function (m) { const id = m.slice(6, -1); if (ids.indexOf(id) < 0) ids.push(id); }); });
+          const urls = {};
+          const slug = code.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'course';
+          const salt = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(4)), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+          for (let k = 0; k < ids.length; k++) {
+            if (!pics[ids[k]]) continue;
+            saveBtn.textContent = 'Uploading picture ' + (k + 1) + ' of ' + ids.length + '…';
+            urls[ids[k]] = await api.uploadImage(slug + '/' + salt + '-' + ids[k] + '.jpg', pics[ids[k]].blob);
+          }
+          const finalBody = function (body) {
+            return body.replace(/!\[[^\]]*\]\(img:[\w-]+\)\s*/g, function (m) {
+              const id = (m.match(/\(img:([\w-]+)\)/) || [])[1];
+              return urls[id] ? m.replace('img:' + id, urls[id]) : '';
+            });
+          };
           const start = existing.reduce(function (m, x) { return Math.max(m, x.position); }, 0);
           for (let i = 0; i < chosen.length; i++) {
             saveBtn.textContent = 'Saving ' + (i + 1) + ' of ' + chosen.length + '…';
-            await api.createTopic({ course_code: code, position: start + i + 1, title: chosen[i].title.trim(), body: chosen[i].body.trim(), published: mode.publish });
+            await api.createTopic({ course_code: code, position: start + i + 1, title: chosen[i].title.trim(), body: finalBody(chosen[i].body).trim(), published: mode.publish });
             done++;
           }
           if (mode.replace) for (const old of existing) await api.deleteTopic(old.id);

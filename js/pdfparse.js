@@ -12,7 +12,7 @@
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const tc = await page.getTextContent();
-      await page.getOperatorList(); // loads the fonts, so their names (and so bold) can be read
+      const ops = await page.getOperatorList(); // loads the fonts, so their names (and so bold) can be read
       const names = {};
       const items = [];
       tc.items.forEach(function (it) {
@@ -24,10 +24,97 @@
         }
         items.push({ s: it.str, x: t[4], y: t[5], size: Math.abs(t[3]), w: it.width, bold: /bold|black|heavy|semibold|demi|,bd|-bd/i.test(names[it.fontName]) });
       });
-      pages.push({ n: n, w: page.view[2] - page.view[0], h: page.view[3] - page.view[1], items: items });
+      const pw = page.view[2] - page.view[0];
+      const ph = page.view[3] - page.view[1];
+      pages.push({ n: n, w: pw, h: ph, items: items, images: imageRects(ops, pdfjs.OPS, n, pw * ph), pdfPage: page });
       if (onProgress) onProgress(n, doc.numPages);
     }
     return pages;
+  }
+
+  // Where each picture sits on the page (PDF units, origin bottom-left). Pictures inside other pictures' frames, tiny icons and
+  // full-page backgrounds are ignored.
+  function mul(A, B) {
+    return [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3],
+      A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+  }
+  function imageRects(ops, OPS, pageNo, pageArea) {
+    const found = [];
+    if (!OPS) return found;
+    let ctm = [1, 0, 0, 1, 0, 0];
+    const stack = [];
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i];
+      const a = ops.argsArray[i];
+      if (fn === OPS.save) stack.push(ctm.slice());
+      else if (fn === OPS.restore) { if (stack.length) ctm = stack.pop(); }
+      else if (fn === OPS.transform) ctm = mul(ctm, a);
+      else if (fn === OPS.paintFormXObjectBegin) { stack.push(ctm.slice()); if (a && a[0]) ctm = mul(ctm, a[0]); }
+      else if (fn === OPS.paintFormXObjectEnd) { if (stack.length) ctm = stack.pop(); }
+      else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintImageMaskXObject) {
+        const xs = [], ys = [];
+        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (c) {
+          xs.push(ctm[0] * c[0] + ctm[2] * c[1] + ctm[4]);
+          ys.push(ctm[1] * c[0] + ctm[3] * c[1] + ctm[5]);
+        });
+        const x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+        const w = Math.max.apply(null, xs) - x, h = Math.max.apply(null, ys) - y;
+        if (w < 48 || h < 48 || w * h > pageArea * 0.85) continue;
+        const dup = found.some(function (f) { return Math.abs(f.x - x) < 4 && Math.abs(f.y - y) < 4 && Math.abs(f.w - w) < 6 && Math.abs(f.h - h) < 6; });
+        if (!dup) found.push({ x: x, y: y, w: w, h: h, top: y + h });
+      }
+    }
+    found.sort(function (p, q) { return q.top - p.top; });
+    found.forEach(function (f, k) { f.id = 'p' + pageNo + '-' + k; });
+    return found;
+  }
+
+  // Browser only: draws each page that has pictures and cuts the pictures out as JPEG files.
+  // Returns { id: { blob, w, h } }. A page that cannot be drawn simply loses its pictures.
+  async function renderImages(pages, onProgress) {
+    const map = {};
+    const withPics = pages.filter(function (p) { return p.images && p.images.length && p.pdfPage; });
+    const SCALE = 2.4;
+    function toBlob(canvas, q) { return new Promise(function (res) { canvas.toBlob(res, 'image/jpeg', q); }); }
+    for (let n = 0; n < withPics.length; n++) {
+      const p = withPics[n];
+      try {
+        const vp = p.pdfPage.getViewport({ scale: SCALE });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await p.pdfPage.render({ canvasContext: ctx, canvas: canvas, viewport: vp }).promise;
+        const keep = [];
+        for (const im of p.images) {
+          const t = vp.transform; // [a b c d e f] maps PDF units to canvas pixels
+          const px = function (X, Y) { return [t[0] * X + t[2] * Y + t[4], t[1] * X + t[3] * Y + t[5]]; };
+          const a = px(im.x, im.y), b = px(im.x + im.w, im.y + im.h);
+          const r = [a[0], a[1], b[0], b[1]];
+          const x = Math.max(0, Math.floor(Math.min(r[0], r[2])));
+          const y = Math.max(0, Math.floor(Math.min(r[1], r[3])));
+          const w = Math.min(canvas.width - x, Math.ceil(Math.abs(r[2] - r[0])));
+          const h = Math.min(canvas.height - y, Math.ceil(Math.abs(r[3] - r[1])));
+          if (w < 40 || h < 40) continue;
+          const crop = document.createElement('canvas');
+          crop.width = w; crop.height = h;
+          const cx = crop.getContext('2d');
+          cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+          cx.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+          let blob = await toBlob(crop, 0.85);
+          if (blob && blob.size > 1500000) blob = await toBlob(crop, 0.65);
+          if (blob) { map[im.id] = { blob: blob, w: w, h: h }; keep.push(im); }
+          crop.width = 0;
+        }
+        p.images = keep;
+        canvas.width = 0;
+      } catch (e) {
+        if (typeof console !== 'undefined') console.warn('picture render failed', e && e.message);
+        p.images = [];
+      }
+      if (onProgress) onProgress(n + 1, withPics.length);
+    }
+    return map;
   }
 
   // ---------- 2. lines ----------
@@ -113,14 +200,20 @@
     const warnings = [];
     let lines = [];
     pages.forEach(function (p) {
+      const pageLines = [];
       buildLines(p).forEach(function (l) {
         const text = l.real.map(function (i) { return i.s; }).join('').trim();
         const foot = (l.size < body * 0.88 && (l.y < 70 || l.y > p.h - 50)) || /\|\s*Page\s*\d+\s*$/i.test(text);
-        if (!foot) { l.pageH = p.h; l.text = text; lines.push(l); }
+        if (!foot) { l.pageH = p.h; l.text = text; pageLines.push(l); }
       });
+      (p.images || []).forEach(function (im) {
+        pageLines.push({ isImg: true, img: im, page: p.n, y: im.top, x0: im.x, x1: im.x + im.w, size: 0, text: '', real: [], items: [], allBold: false, pageH: p.h });
+      });
+      pageLines.sort(function (a, b) { return b.y - a.y; });
+      pageLines.forEach(function (l) { lines.push(l); });
     });
-    const maxRight = Math.max.apply(null, lines.filter(function (l) { return l.size <= body * 1.05; }).map(function (l) { return l.x1; }).concat([0]));
-    const leftMargin = Math.min.apply(null, lines.filter(function (l) { return l.size <= body * 1.05; }).map(function (l) { return l.x0; }).concat([9999]));
+    const maxRight = Math.max.apply(null, lines.filter(function (l) { return !l.isImg && l.size <= body * 1.05; }).map(function (l) { return l.x1; }).concat([0]));
+    const leftMargin = Math.min.apply(null, lines.filter(function (l) { return !l.isImg && l.size <= body * 1.05; }).map(function (l) { return l.x0; }).concat([9999]));
 
     const isChapter = function (l) { return /^Chapter\s+\d+\s*[:.\-–]/i.test(l.text) && l.size >= body * 1.3 && l.allBold; };
     const anyChapterWord = lines.some(isChapter);
@@ -168,6 +261,32 @@
     function push(b) { closeTable(); cur.blocks.push(b); prevLine = b.line || prevLine; }
 
     lines.forEach(function (l, idx) {
+      if (l.consumed) return;
+      if (l.isImg) {
+        if (cur.intro) return; // logos and decoration on the title page
+        closeTable(); list = null;
+        if (cur.pages.indexOf(l.page) < 0) cur.pages.push(l.page);
+        // the caption sits right under the picture: "Figure 2.1 - ...", then a small "Source: ..." line
+        let caption = '';
+        let k = idx + 1;
+        const cap0 = lines[k];
+        if (cap0 && !cap0.isImg && cap0.page === l.page && /^(?:Fig\.?|Figure)\s*\d/i.test(cap0.text)) {
+          const parts = [];
+          let prevCap = null;
+          while (k < lines.length) {
+            const c = lines[k];
+            if (c.isImg || c.page !== l.page) break;
+            const isSource = /^Source\b/i.test(c.text);
+            const continues = prevCap ? Math.abs(c.size - prevCap.size) < 0.6 && prevCap.y - c.y < c.size * 2.2 && !isSource && !c.isChapter && !c.isBig : true;
+            if (isSource && prevCap) { c.consumed = true; k++; break; }
+            if (!continues) break;
+            parts.push(c.text); c.consumed = true; prevCap = c; k++;
+          }
+          caption = parts.join(' ');
+        }
+        push({ t: 'img', id: l.img.id, alt: caption, line: l });
+        return;
+      }
       const big = anyChapterWord ? l.isChapter : l.isBig;
       if (big) {
         closeTable(); list = null;
@@ -262,8 +381,19 @@
         if (b.t === 'li') { out.push((inList ? '' : '\n') + '- ' + clean(b.text)); inList = true; return; }
         inList = false;
         if (b.t === 'h') out.push('\n## ' + clean(b.text) + '\n');
-        else if (b.t === 'p') out.push('\n' + (CALLOUT.test(b.text) ? '> ' : '') + clean(b.text) + '\n');
-        else if (b.t === 'table') {
+        else if (b.t === 'img') {
+          const alt = clean(b.alt || 'Diagram').replace(/\[/g, '(').replace(/\]/g, ')');
+          out.push('\n![' + alt + '](img:' + b.id + ')\n');
+        } else if (b.t === 'p') {
+          const text = clean(b.text);
+          const lst = !CALLOUT.test(b.text) && OA.inlineList ? OA.inlineList.split(text) : null;
+          if (lst) {
+            if (lst.lead) out.push('\n' + lst.lead + '\n');
+            out.push('\n' + lst.items.map(function (it, k) { return (k + 1) + '. ' + it; }).join('\n') + '\n');
+            if (lst.tail) out.push('\n' + lst.tail + '\n');
+          } else out.push('\n' + (CALLOUT.test(b.text) ? '> ' : '') + text + '\n');
+        }
+        if (b.t === 'table') {
           const esc = function (s) { return String(s).replace(/\|/g, '\\|'); };
           const head = b.rows[0];
           out.push('\n| ' + head.map(esc).join(' | ') + ' |\n| ' + head.map(function () { return '---'; }).join(' | ') + ' |\n' + b.rows.slice(1).map(function (r) { return '| ' + r.map(esc).join(' | ') + ' |'; }).join('\n') + '\n');
@@ -271,6 +401,7 @@
       });
       c.body = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '');
       c.flags = [];
+      c.images = (c.body.match(/\]\(img:/g) || []).length;
       if (c.hasTable) c.flags.push('Contains a table. Check that the columns look right.');
       if (c.body.length < 400 && !c.intro) c.flags.push('Very short. It may have been split by mistake.');
       if (!c.title) c.flags.push('No title found.');
@@ -299,5 +430,5 @@
     return best;
   }
 
-  OA.pdfparse = { extractPages: extractPages, parse: parse };
+  OA.pdfparse = { extractPages: extractPages, renderImages: renderImages, parse: parse };
 })((typeof window !== 'undefined' ? (window.OA = window.OA || {}) : (globalThis.OA = globalThis.OA || {})));

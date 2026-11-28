@@ -412,7 +412,14 @@ td .name { font-weight: 500; }
 .prose > * { margin: 0 0 14px; }
 .prose h3 { font-size: 20px; margin-top: 26px; letter-spacing: -0.01em; }
 .prose h4 { font-size: 16.5px; margin-top: 20px; color: var(--royal); }
-.prose ul, .prose ol { padding-left: 22px; display: grid; gap: 6px; }
+.prose ul, .prose ol { padding-left: 2.1em; display: grid; gap: 6px; }
+.prose ol { padding-left: 2.5em; }
+.prose li { padding-left: 0.2em; }
+.prose li::marker { color: var(--royal); font-weight: 700; font-variant-numeric: tabular-nums; }
+.prose ul li::marker { color: var(--turq); }
+.prose .fig { margin: 18px 0; }
+.prose .fig img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+.prose .fig figcaption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); text-align: center; }
 .prose hr { border: 0; border-top: 1px solid var(--line); }
 .prose .callout { border-left: 4px solid var(--turq); background: var(--soft); border-radius: 0 12px 12px 0; padding: 12px 16px; }
 .prose .callout p { margin: 0 0 6px; }

@@ -1,5 +1,5 @@
 /* Notes format used for topics. A small, safe subset of Markdown:
-   ## Heading   ### Sub-heading   **bold**   *italic*   - bullet   1. numbered   > callout   | table | rows |
+   ## Heading   ### Sub-heading   **bold**   *italic*   - bullet   1. numbered   > callout   | table | rows |   ![caption](https://picture-address)
    Everything is built with DOM nodes and textContent, never innerHTML, so pasted text can never run as code.
    The app has the same rules in src/markdown.tsx; keep the two in step. */
 (function (OA) {
@@ -49,7 +49,7 @@
   const isBullet = function (l) { return /^\s*[-*•]\s+\S/.test(l); };
   const isOrdered = function (l) { return /^\s*\d{1,3}[.)]\s+\S/.test(l); };
   const startsBlock = function (l, next) {
-    return /^\s*#{1,3}\s+\S/.test(l) || /^\s*>/.test(l) || isBullet(l) || isOrdered(l) || /^\s*-{3,}\s*$/.test(l) || (/^\s*\|/.test(l) && next !== undefined && isSep(next));
+    return /^\s*#{1,3}\s+\S/.test(l) || /^\s*>/.test(l) || /^\s*!\[[^\]]*\]\(\S+?\)\s*$/.test(l) || isBullet(l) || isOrdered(l) || /^\s*-{3,}\s*$/.test(l) || (/^\s*\|/.test(l) && next !== undefined && isSep(next));
   };
 
   md.parse = function (text) {
@@ -62,6 +62,8 @@
       let m = line.match(/^\s*(#{1,3})\s+(.*\S)\s*$/);
       if (m) { blocks.push({ t: 'h', l: m[1].length >= 3 ? 3 : 2, inl: md.inline(m[2].replace(/\s*#+\s*$/, '')) }); i++; continue; }
       if (/^\s*-{3,}\s*$/.test(line)) { blocks.push({ t: 'hr' }); i++; continue; }
+      m = line.match(/^\s*!\[([^\]]*)\]\((\S+?)\)\s*$/);
+      if (m) { blocks.push({ t: 'img', alt: m[1].trim(), src: m[2] }); i++; continue; }
       if (/^\s*\|/.test(line) && i + 1 < lines.length && isSep(lines[i + 1])) {
         const head = splitRow(line);
         const rows = [];
@@ -108,7 +110,13 @@
       const para = [line.trim()];
       i++;
       while (i < lines.length && lines[i].trim() && !startsBlock(lines[i], lines[i + 1])) { para.push(lines[i].trim()); i++; }
-      blocks.push({ t: 'p', inl: md.inline(para.join(' ')) });
+      const joined = para.join(' ');
+      const lst = OA.inlineList ? OA.inlineList.split(joined) : null;
+      if (lst) {
+        if (lst.lead) blocks.push({ t: 'p', inl: md.inline(lst.lead) });
+        blocks.push({ t: 'ol', start: 1, items: lst.items.map(md.inline) });
+        if (lst.tail) blocks.push({ t: 'p', inl: md.inline(lst.tail) });
+      } else blocks.push({ t: 'p', inl: md.inline(joined) });
     }
     return blocks;
   };
@@ -135,6 +143,15 @@
       if (b.t === 'h') root.appendChild(el('h' + (b.l === 3 ? 4 : 3), null, inlineNodes(b.inl)));
       else if (b.t === 'p') root.appendChild(el('p', null, inlineNodes(b.inl)));
       else if (b.t === 'hr') root.appendChild(el('hr'));
+      else if (b.t === 'img') {
+        // Only https pictures (and blob: pictures, used for the preview before saving) are shown.
+        if (!/^(https:\/\/|blob:)/i.test(b.src)) return;
+        const img = document.createElement('img');
+        img.src = b.src; img.alt = b.alt; img.loading = 'lazy'; img.decoding = 'async';
+        const kids = [img];
+        if (b.alt) kids.push(el('figcaption', null, [document.createTextNode(b.alt)]));
+        root.appendChild(el('figure', 'fig', kids));
+      }
       else if (b.t === 'q') root.appendChild(el('blockquote', 'callout', b.paras.map(function (p) { return el('p', null, inlineNodes(p)); })));
       else if (b.t === 'ul' || b.t === 'ol') {
         const list = el(b.t, null, b.items.map(function (it) { return el('li', null, inlineNodes(it)); }));
