@@ -532,3 +532,9 @@ td .name { font-weight: 500; }
 .imp-detail textarea { width: 100%; }
 .imp-actions { justify-content: space-between; position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
 @media (max-width: 860px) { .imp-meta { margin-left: 0; } }
+
+/* ---------- make quiz from notes ---------- */
+.qm-list { display: grid; gap: 8px; max-height: 190px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.qm-kind { align-items: flex-start; }
+.qm-kind small { display: block; font-weight: 400; color: var(--ink-3, var(--ink-2)); font-size: 13px; }
+.note-auto { border-left: 4px solid var(--turq, var(--royal)); }

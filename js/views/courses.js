@@ -197,6 +197,7 @@
           h('div', { class: 'page-actions' },
             h('span', { class: 'badge ' + (course.published ? 'ok' : 'warn') }, course.published ? 'Shown in app' : 'Hidden from app'),
             h('button', { type: 'button', class: 'btn', onclick: function () { courseModal(course, load); } }, ui.icon('edit'), 'Edit course'),
+            h('button', { type: 'button', class: 'btn', id: 'make-quiz', onclick: function () { OA.openQuizMaker(course, topics, null); } }, ui.icon('quizzes'), 'Make quiz from notes'),
             h('a', { class: 'btn', href: '#/courses/' + encodeURIComponent(code) + '/import' }, ui.icon('upload'), 'Import from PDF'),
             h('a', { class: 'btn primary', href: '#/courses/' + encodeURIComponent(code) + '/topics/new' }, ui.icon('plus'), 'Add topic'),
           ),
@@ -217,6 +218,7 @@
                   h('button', { type: 'button', class: 'btn sm', onclick: async function () {
                     try { await api.updateTopic(t.id, { published: !t.published }); ui.toast(t.published ? 'Topic hidden.' : 'Topic published.'); load(); } catch (e) { ui.toast(e.message, 'bad'); }
                   } }, t.published ? 'Unpublish' : 'Publish'),
+                  h('button', { type: 'button', class: 'btn sm', title: 'Make a quiz from this topic', onclick: function () { OA.openQuizMaker(course, topics, t.id); } }, 'Quiz'),
                   h('a', { class: 'btn sm', href: '#/courses/' + encodeURIComponent(code) + '/topics/' + t.id }, 'Edit'),
                   h('button', { type: 'button', class: 'btn sm icon ghost danger', title: 'Delete topic', 'aria-label': 'Delete ' + t.title, onclick: async function () {
                     if (!(await ui.confirm('Delete this topic?', '"' + t.title + '" and its notes will be removed from the app. This cannot be undone.', 'Delete topic', true))) return;

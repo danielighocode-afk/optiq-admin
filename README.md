@@ -52,3 +52,14 @@ Pictures come only from PDF import (there is no add-picture button in the topic 
 A list written inside a paragraph as "(1) ... (2) ... (3) ..." becomes a proper list, one item per line, with numbers
 and bullets lined up. This happens when importing and also when showing notes, so topics saved earlier look better too.
 Three or more numbers starting at (1) are needed, so a stray "(2)" in a sentence is left alone.
+
+### Make quiz from notes
+On a course page, press **Make quiz from notes** (or **Quiz** beside one topic). A window asks:
+- how many questions (1 to 50),
+- how many answers each question has (2 to 6),
+- which topics to use, and which kinds of question (which term is described, what a term means,
+  fill in the blank, lists, tables).
+
+The questions are made from the notes by simple rules, with no AI and no cost. They open in the quiz editor as a **draft**
+for you to read, correct and delete before you tick "Visible to students". Your last choices are remembered.
+Notes with **bold terms**, lists and tables give the most questions. Owner and Course reps can both use it.

@@ -136,6 +136,7 @@
     let draft = null;
     let existingIds = [];
     let takenBy = 0;
+    let autoNotice = '';
     let dirty = false;
     const holder = h('div', null, ui.spinner());
     root.appendChild(holder);
@@ -173,7 +174,15 @@
             takenBy = s ? s.students : 0;
           } catch (e) { /* stats are optional here */ }
         } else {
-          draft = { id: null, title: '', course_code: '', published: true, questions: [blankQuestion()] };
+          if (OA.pendingQuiz) {
+            const pq = OA.pendingQuiz;
+            OA.pendingQuiz = null;
+            draft = { id: null, title: pq.title, course_code: pq.course_code, published: !!pq.published, questions: pq.questions.map(function (qq) { return { text: qq.text, options: qq.options.slice(), answer: qq.answer, explanation: qq.explanation || '' }; }) };
+            autoNotice = pq.notice || '';
+            markDirty();
+          } else {
+            draft = { id: null, title: '', course_code: '', published: true, questions: [blankQuestion()] };
+          }
         }
         build();
       } catch (e) {
@@ -210,6 +219,7 @@
       );
       holder.appendChild(
         h('div', { class: 'editor' },
+          autoNotice ? h('div', { class: 'note note-auto', role: 'status' }, autoNotice) : null,
           takenBy ? h('div', { class: 'note' }, ui.plural(takenBy, 'student has', 'students have') + ' already taken this quiz. Changing questions will not change their old scores.') : null,
           h('section', { class: 'panel' },
             h('div', { class: 'form-grid' },
